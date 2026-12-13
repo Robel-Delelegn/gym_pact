@@ -37,6 +37,11 @@ def one(db,sql,args=()):
     r=db.execute(sql,args).fetchone()
     return dict(r) if r else None
 
+def shared_gym(db,challenge_id):
+    # Older pacts may contain personal gym records. Reuse the first approved one
+    # (or first proposal); preserve other records for historical attendance.
+    return one(db,'SELECT * FROM gyms WHERE challenge_id=? ORDER BY (approved_by IS NOT NULL) DESC, created, id LIMIT 1',(challenge_id,))
+
 def connect():
     db=sqlite3.connect(DB,timeout=20)
     db.row_factory=sqlite3.Row
@@ -175,7 +180,8 @@ def snapshot(db,user):
             days={date.fromisoformat(s['day']) for s in c['sessions'] if s['user_id']==p['id'] and s['status']=='verified'}
             p['progress']=progress(days,c['target'],today,ws)
             p['total']=len(days)
-        c['gyms']=rows(db,'SELECT * FROM gyms WHERE challenge_id=?',(cid,))
+        gym=shared_gym(db,cid)
+        c['gyms']=[gym] if gym else []
         c['agreement']=one(db,'SELECT * FROM agreements WHERE challenge_id=?',(cid,))
         c['results']=rows(db,'SELECT * FROM weekly_results WHERE challenge_id=? ORDER BY week',(cid,))
         c['settlement']=one(db,'SELECT * FROM settlements WHERE challenge_id=?',(cid,))
@@ -310,9 +316,9 @@ class Handler(BaseHTTPRequestHandler):
             audit(db,user,'challenge_created',cid); return {'id':cid,'code':code}
         if path=='/api/join':
             c=one(db,'SELECT * FROM challenges WHERE code=?',(str(p.get('code','')).strip().upper(),)); require(c,'Invitation code not found.',404)
-            require(c['status']=='awaiting_acceptance','This invitation is no longer open.')
             existing=one(db,'SELECT user_id FROM challenge_participants WHERE challenge_id=? AND user_id=?',(c['id'],user))
             if existing: return {'id':c['id']}
+            require(c['status']=='awaiting_acceptance','This invitation is no longer open.')
             require(db.execute('SELECT COUNT(*) FROM challenge_participants WHERE challenge_id=?',(c['id'],)).fetchone()[0]<2,'This pact already has two participants.')
             db.execute('INSERT INTO challenge_participants VALUES(?,?,NULL,NULL)',(c['id'],user))
             notify(db,c['id'],'Your partner joined. Review and accept the agreement.'); return {'id':c['id']}
@@ -329,13 +335,16 @@ class Handler(BaseHTTPRequestHandler):
             audit(db,user,'agreement_accepted',c['id'],'version 1'); return
         if path=='/api/gyms':
             c=member(db,user,p['challenge_id']); require(c['status'] in ('active','scheduled','awaiting_acceptance'),'This pact has ended.')
+            require(not shared_gym(db,c['id']),'This pact already has a shared gym. Both participants use that location.')
             radius=intfield({**p,'radius':p.get('radius',50)},'radius',50,200)
             _,_,lat,lon,_=location_check({'lat':p['lat'],'lon':p['lon'],'accuracy':0},{'lat':0,'lon':0,'radius':radius})
             db.execute('INSERT INTO gyms VALUES(?,?,?,?,?,?,?,NULL,?)',(uid(),c['id'],user,textfield(p,'name',80),lat,lon,radius,now()))
             notify(db,c['id'],'A gym is awaiting your approval.',user); return
         if path=='/api/gyms/approve':
             g=one(db,'SELECT * FROM gyms WHERE id=?',(p['gym_id'],)); require(g,'Gym not found.',404)
-            member(db,user,g['challenge_id']); require(g['user_id']!=user,'Your partner must approve your gym.',403)
+            c=member(db,user,g['challenge_id']); require(c['status'] in ('active','scheduled','awaiting_acceptance'),'This pact has ended.')
+            require(shared_gym(db,c['id'])['id']==g['id'],'Use the shared gym for this pact.')
+            require(g['user_id']!=user,'Your partner must approve the shared gym.',403)
             db.execute('UPDATE gyms SET approved_by=? WHERE id=?',(user,g['id'])); audit(db,user,'gym_approved',g['id']); return
         if path=='/api/capture-ticket':
             purpose=textfield(p,'purpose',120)
@@ -346,8 +355,8 @@ class Handler(BaseHTTPRequestHandler):
             today=local_day(now()); start=date.fromisoformat(c['start'])
             require(start<=today<start+timedelta(days=c['weeks']*7),'The attendance period is closed.')
             require(p.get('consent') is True,'Consent to session location and camera evidence is required.')
-            g=one(db,'SELECT * FROM gyms WHERE id=? AND user_id=? AND challenge_id=?',(p['gym_id'],user,c['id']))
-            require(g and g['approved_by'],'Choose a gym approved by your partner.')
+            g=shared_gym(db,c['id'])
+            require(g and g['id']==p.get('gym_id') and g['approved_by'],'Use the shared gym after your partner approves it.')
             good,*_=location_check(p,g); require(good,'GPS must place you fully inside the gym area with sufficient accuracy. Try again near the entrance.')
             require(not one(db,"SELECT id FROM attendance_sessions WHERE challenge_id=? AND user_id=? AND day=? AND status IN ('active','verified','pending_review')",(c['id'],user,str(today))),'You already have attendance recorded or awaiting review for today.')
             sid=uid(); t=now(); random_at=t+secrets.randbelow(max(1,c['minutes']*60-600))+300

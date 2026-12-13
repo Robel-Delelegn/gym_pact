@@ -16,7 +16,7 @@ The database is created at `data/gympact.sqlite3` and excluded from Git. No demo
 
 1. Create an account and a pact. Default terms: four weeks, five days per week, 60 minutes per visit, optional AED 100 commitment.
 2. Share the invitation code/link. Your friend signs in and joins. Each person explicitly accepts the same agreement and evidence-sharing consent.
-3. Enter your gym name, zoom and pan the map, then tap the gym entrance to place a pin. Drag the pin to adjust it. Tap Use my location in the picker to request a one-time location reading and start nearby. If permission is denied or location cannot be found, choose Browse map instead; no random city is assumed. The check-in area is shown on the map, and your partner approves the saved location.
+3. Either partner enters the shared gym name, zooms and pans the map, then taps the gym entrance to place a pin. Drag the pin to adjust it. Tap Use my location in the picker to request a one-time location reading and start nearby. If permission is denied or location cannot be found, choose Browse map instead; no random city is assumed. The check-in area is shown on the map, and the other partner approves the saved location for both participants.
 4. When the pact becomes active on Sunday, start a session with accurate GPS and a live arrival photo. Keep the website open; the server records location samples, time, and presence requests.
 5. Finish with a fresh GPS reading and departure photo. Your partner reviews the evidence before attendance counts. Incomplete or interrupted evidence never silently becomes verified attendance.
 6. Weekly evaluation runs every 30 seconds and on API activity. Pending reviews/disputes block final results. A failure ends the pact; there is at most one manual settlement. Both completing all weeks closes it successfully.
@@ -113,3 +113,9 @@ GYMPACT_ALLOWED_ORIGINS=http://192.168.1.50:8765
 Restart the server and open `http://192.168.1.50:8765/` on your phone. The computer must stay running; guest Wi-Fi/client isolation or a firewall can prevent device-to-device access. If DHCP changes the address, update both settings. Origins are explicitly allowlisted; arbitrary Origin headers remain rejected. Do not port-forward this development server to the internet.
 
 LAN HTTP supports browsing and account flows, but phone browsers require trusted HTTPS for camera, location and service workers. Use a trusted HTTPS deployment or a correctly trusted local HTTPS setup for full attendance testing; do not bypass certificate warnings. Add the LAN URL to the Google browser key's Website restrictions when testing maps from it.
+
+### One shared gym and returning members
+
+Each pact has one shared gym. Either member can propose it; the other approves it. Both members then check in against the same coordinates and radius. Joining does not require another gym registration. Duplicate gym proposals are rejected. For legacy pacts with multiple gym records, the earliest approved location (or earliest proposal) is used; previous records remain available to historical attendance.
+
+An invite opens the pact directly for an existing member, including after it starts. A signed-out visitor sees sign-in first, with an option to create an account. After authentication, the invite is resolved automatically; agreement consent still requires the user's explicit acceptance. Localhost and a LAN IP have separate browser cookie scopes, so switching addresses or devices may require signing in again, but never a new account.

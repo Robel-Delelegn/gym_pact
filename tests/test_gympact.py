@@ -45,6 +45,8 @@ class Workflow(unittest.TestCase):
     def tearDown(self):self.clock.stop();self.db.close()
     def call(self,u,path,p):return self.h.action(self.db,u,'/api/'+path,p)
     def gym(self,u='alice'):
+        existing=server.shared_gym(self.db,self.cid)
+        if existing:return existing['id']
         self.call(u,'gyms',dict(challenge_id=self.cid,name='TEST gym',lat=25,lon=55,radius=100))
         gid=server.one(self.db,'SELECT id FROM gyms WHERE user_id=?',(u,))['id']
         self.call('bob' if u=='alice' else 'alice','gyms/approve',dict(gym_id=gid));return gid
@@ -56,7 +58,7 @@ class Workflow(unittest.TestCase):
         gid=self.gym();p=dict(challenge_id=self.cid,gym_id=gid,consent=True,lat=25,lon=55,accuracy=5,**self.photo('alice','arrival'))
         return self.call('alice','sessions/start',p)['id']
     def record(self,user,day):
-        gid=server.one(self.db,'SELECT id FROM gyms WHERE user_id=?',(user,))
+        gid=server.shared_gym(self.db,self.cid)
         gid=gid['id'] if gid else self.gym(user)
         sid=server.uid();self.db.execute("INSERT INTO attendance_sessions(id,challenge_id,user_id,gym_id,day,started,ended,last_sample,status,random_at) VALUES(?,?,?,?,?,?,?,?,?,?)",(sid,self.cid,user,gid,day,self.t,self.t+3600,self.t+3600,'verified',self.t+500));return sid
     def test_two_party_acceptance_and_immutable_terms(self):
@@ -68,6 +70,31 @@ class Workflow(unittest.TestCase):
         self.call('alice','gyms',dict(challenge_id=self.cid,name='TEST gym',lat=25,lon=55,radius=100))
         gid=server.one(self.db,'SELECT id FROM gyms')['id']
         with self.assertRaises(server.Problem):self.call('alice','gyms/approve',dict(gym_id=gid))
+    def test_existing_member_can_reopen_invite_after_pact_started(self):
+        for user in ['alice','bob']:
+            self.assertEqual(self.call(user,'join',{'code':self.code.lower()})['id'],self.cid)
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM challenge_participants WHERE challenge_id=?',(self.cid,)).fetchone()[0],2)
+        with self.assertRaises(server.Problem):self.call('outsider','join',{'code':self.code})
+
+    def test_both_participants_check_in_at_one_shared_gym(self):
+        gid=self.gym('alice')
+        for user in ['alice','bob']:
+            gyms=server.snapshot(self.db,user)['challenges'][0]['gyms']
+            self.assertEqual([g['id'] for g in gyms],[gid])
+            session=self.call(user,'sessions/start',dict(challenge_id=self.cid,gym_id=gid,consent=True,lat=25,lon=55,accuracy=5,**self.photo(user,'arrival')))
+            self.assertEqual(server.session_access(self.db,user,session['id'])['gym_id'],gid)
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM gyms').fetchone()[0],1)
+        with self.assertRaises(server.Problem):self.call('bob','gyms',dict(challenge_id=self.cid,name='Duplicate',lat=25,lon=55,radius=50))
+        with self.assertRaises(server.Problem):self.call('outsider','sessions/start',dict(challenge_id=self.cid,gym_id=gid,consent=True))
+
+    def test_shared_gym_requires_partner_approval(self):
+        self.call('bob','gyms',dict(challenge_id=self.cid,name='Shared',lat=25,lon=55))
+        g=server.shared_gym(self.db,self.cid);self.assertEqual(g['radius'],50)
+        for user in ['alice','bob']:
+            with self.assertRaises(server.Problem):self.call(user,'sessions/start',dict(challenge_id=self.cid,gym_id=g['id'],consent=True,lat=25,lon=55,accuracy=5))
+        self.call('alice','gyms/approve',dict(gym_id=g['id']))
+        self.assertEqual(server.shared_gym(self.db,self.cid)['approved_by'],'alice')
+
     def test_session_flow_no_credit_without_review(self):
         sid=self.start()
         for _ in range(121):
