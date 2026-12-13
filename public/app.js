@@ -118,13 +118,17 @@ async function rasterMapFallback(generation){
  if(!window.L){await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/vendor/leaflet/leaflet.js';script.onload=resolve;script.onerror=reject;document.head.append(script)})}
  if(generation!==mapGeneration)return;
  const container=document.querySelector('#gym-map');container.replaceChildren();
- document.querySelector('.map-language').textContent='Local map labels';
+ if(!window.protomapsL){await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/vendor/protomaps/protomaps-leaflet.js';script.onload=resolve;script.onerror=reject;document.head.append(script)})}
+ const tileInfo=await fetch('https://tiles.openfreemap.org/planet').then(r=>{if(!r.ok)throw new Error('Map unavailable');return r.json()});
+ if(generation!==mapGeneration)return;
+ const tileUrl=tileInfo.tiles?.find(url=>url.startsWith('https://tiles.openfreemap.org/'));
+ if(!tileUrl)throw new Error('Map source unavailable');
  const map=L.map(container,{zoomControl:true,minZoom:2,maxZoom:19}).setView([0,0],2);let tiles=null,area=null;
  const point=p=>({lng:p.lng,lat:p.lat,wrap(){return point(p.wrap())}});
  gymMap={remove:()=>map.remove(),getZoom:()=>map.getZoom(),getCenter:()=>point(map.getCenter()),resize:()=>map.invalidateSize(),isStyleLoaded:()=>true,
   jumpTo:({center,zoom})=>map.setView([center[1],center[0]],zoom),easeTo:({center,zoom})=>map.setView([center[1],center[0]],zoom),
   setStyle:()=>{if(!tiles){
-   tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'});
+   tiles=protomapsL.leafletLayer({url:tileUrl,maxDataZoom:tileInfo.maxzoom||14,maxZoom:19,backgroundColor:'#f7f6f1',...GymPactEnglishMap.mapRules(protomapsL),attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://openfreemap.org">OpenFreeMap</a>'});
    tiles.on('tileerror',()=>{if(generation===mapGeneration)document.querySelector('#map-error').textContent='Some map tiles could not load. Check your connection, then move or zoom the map to try again.'});
    tiles.on('loading',()=>{if(generation===mapGeneration)document.querySelector('#map-error').textContent=''});
    tiles.addTo(map);

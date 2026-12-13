@@ -68,7 +68,8 @@ See [architecture and validation design](docs/architecture.md) for the schema, s
 
 ## Map attribution
 
-The map picker uses bundled [MapLibre GL JS](https://maplibre.org/) with [OpenFreeMap](https://openfreemap.org/) and English/Latin labels. Browsers without WebGL2 use bundled [Leaflet 1.9.4](https://leafletjs.com/) with [OpenStreetMap standard raster tiles](https://operations.osmfoundation.org/policies/tiles/) without an API key; this compatibility map uses local-language labels and identifies them as such. Tiles load directly in the browser with normal browser caching and a valid Referer; no prefetching or offline tile downloads are performed. Map data is © OpenStreetMap contributors. Map browsing shares the viewed area and site origin with the tile provider. The one-time location request does not save a gym until the user selects a pin and submits it.
+The map picker uses bundled MapLibre GL JS with OpenFreeMap vector data. Browsers without WebGL2 use Leaflet with a bundled Protomaps canvas renderer and the same vector source. Both modes request English name fields only; missing English labels are omitted rather than falling back to Arabic or another language. No API key is required. Provider attribution remains visible. Map browsing shares the viewed area and site origin with OpenFreeMap. The one-time location request does not save a gym until the user selects a pin and submits it.
+
 
 ### Mobile web app
 
