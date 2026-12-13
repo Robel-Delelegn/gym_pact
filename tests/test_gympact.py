@@ -70,6 +70,19 @@ class Workflow(unittest.TestCase):
         self.call('alice','gyms',dict(challenge_id=self.cid,name='TEST gym',lat=25,lon=55,radius=100))
         gid=server.one(self.db,'SELECT id FROM gyms')['id']
         with self.assertRaises(server.Problem):self.call('alice','gyms/approve',dict(gym_id=gid))
+    def test_member_can_join_another_pact_and_create_one(self):
+        terms=dict(name='Second pact',start='2026-12-13',weeks=4,target=3,minutes=30,amount=0)
+        second=self.call('outsider','challenges',terms)
+        self.assertEqual(self.call('bob','join',dict(code=second['code']))['id'],second['id'])
+        third=self.call('bob','challenges',{**terms,'name':'Third pact'})
+        pacts={c['id']:c for c in server.snapshot(self.db,'bob')['challenges']}
+        self.assertEqual(set(pacts),{self.cid,second['id'],third['id']})
+        self.assertEqual(pacts[self.cid]['status'],'active')
+        self.assertEqual({p['id'] for p in pacts[second['id']]['participants']},{'bob','outsider'})
+        self.assertEqual({p['id'] for p in pacts[third['id']]['participants']},{'bob'})
+        with self.assertRaises(server.Problem):server.member(self.db,'alice',second['id'])
+        with self.assertRaises(server.Problem):self.call('alice','join',dict(code=second['code']))
+
     def test_existing_member_can_reopen_invite_after_pact_started(self):
         for user in ['alice','bob']:
             self.assertEqual(self.call(user,'join',{'code':self.code.lower()})['id'],self.cid)

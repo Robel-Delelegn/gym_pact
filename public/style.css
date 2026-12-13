@@ -268,3 +268,9 @@ dialog.map-dialog{width:min(760px,calc(100vw - 24px));padding:30px}.map-toolbar{
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
 @media(max-width:400px){.agreement-metrics{grid-template-columns:1fr}.agreement-metrics>div{display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:12px 14px}.agreement-metrics span{font-size:.7rem}.agreement-metrics strong{font-size:1.6rem}}
+
+/* Pact membership stays accessible from every workspace screen. */
+.pact-toolbar{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-bottom:22px;margin-bottom:26px;border-bottom:1px solid var(--line)}
+.pact-switcher{min-width:0;max-width:520px;flex:1}.pact-switcher label{font-size:.68rem;color:var(--muted);margin-bottom:5px}.pact-switcher select{margin:0;min-height:46px;text-overflow:ellipsis;width:100%}
+.pact-toolbar-actions{display:flex;gap:8px;flex-shrink:0}
+@media(max-width:760px){.pact-toolbar{align-items:stretch;flex-direction:column;gap:12px;margin-bottom:22px;padding-bottom:18px}.pact-switcher{max-width:none}.pact-toolbar-actions .button{flex:1;padding:11px 12px}.pact-switcher select{font-size:.8rem}}
