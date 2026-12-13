@@ -1,6 +1,6 @@
 # GymPact
 
-A responsive, server-backed website for two friends to commit to showing up at the gym. Built with Python 3.12, SQLite, and plain browser JavaScript. No server runtime packages, API keys, or paid services are required for local use. Leaflet 1.9.4 is bundled locally for the gym map; map tiles require an internet connection.
+A responsive, server-backed website for two friends to commit to showing up at the gym. Built with Python 3.12, SQLite, and plain browser JavaScript. No server runtime packages, API keys, or paid services are required for local use. MapLibre and a Leaflet compatibility fallback are bundled locally; map tiles require an internet connection.
 
 ## Run locally
 
@@ -16,7 +16,7 @@ The database is created at `data/gympact.sqlite3` and excluded from Git. No demo
 
 1. Create an account and a pact. Default terms: four weeks, five days per week, 60 minutes per visit, optional AED 100 commitment.
 2. Share the invitation code/link. Your friend signs in and joins. Each person explicitly accepts the same agreement and evidence-sharing consent.
-3. Enter your gym name, zoom and pan the map, then tap the gym entrance to place a pin. Drag the pin to adjust it. You can also use a one-time current-location reading. The check-in area is shown on the map, and your partner approves the saved location.
+3. Enter your gym name, zoom and pan the map, then tap the gym entrance to place a pin. Drag the pin to adjust it. The picker first requests a one-time location reading to start nearby. If permission is denied or location cannot be found, choose Browse map instead; no random city is assumed. The check-in area is shown on the map, and your partner approves the saved location.
 4. When the pact becomes active on Sunday, start a session with accurate GPS and a live arrival photo. Keep the website open; the server records location samples, time, and presence requests.
 5. Finish with a fresh GPS reading and departure photo. Your partner reviews the evidence before attendance counts. Incomplete or interrupted evidence never silently becomes verified attendance.
 6. Weekly evaluation runs every 30 seconds and on API activity. Pending reviews/disputes block final results. A failure ends the pact; there is at most one manual settlement. Both completing all weeks closes it successfully.
@@ -68,4 +68,16 @@ See [architecture and validation design](docs/architecture.md) for the schema, s
 
 ## Map attribution
 
-The map picker uses bundled [Leaflet 1.9.4](https://leafletjs.com/reference-1.9.4.html), under the license included in `public/vendor/leaflet/LICENSE`. Map tiles are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Tiles load directly in the browser, use standard HTTP caching, and follow the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/). Map browsing shares the viewed map area and the site origin with the tile provider. There is no background geolocation or automatic geocoding.
+The map picker uses bundled [MapLibre GL JS](https://maplibre.org/) with [OpenFreeMap](https://openfreemap.org/) and English/Latin labels. Browsers without WebGL2 use bundled [Leaflet 1.9.4](https://leafletjs.com/) with [CARTO Voyager](https://carto.com/attributions) raster maps; raster labels follow the provider’s language choices. Map data is © OpenStreetMap contributors. Map browsing shares the viewed area and site origin with the tile provider. The one-time location request does not save a gym until the user selects a pin and submits it.
+
+### Mobile web app
+
+The responsive UI includes bottom navigation, touch controls, safe-area insets, scrollable mobile sheets, and 16px form inputs. A web manifest and service worker support home-screen installation. On iPhone, open in Safari and use Share → Add to Home Screen; on Android, use Chrome’s Install app / Add to Home screen menu, or Settings → Install GymPact. Menu wording varies by OS/browser.
+
+Deploy behind HTTPS with the correct `ORIGIN` before using on a real phone. Localhost preview is only local to the computer; plain HTTP over a LAN is not enough for camera, location, or service workers. This is a PWA, not an App Store or Play Store native package. The offline page explains that attendance cannot be saved offline. Only public presentation assets are cached; API responses, accounts, location samples and camera evidence are never cached by the service worker. Keep the app foregrounded during attendance: iOS and Android may suspend location/camera/timers when locked or backgrounded.
+
+Validation includes desktop and phone-sized browser layouts and backend HTTP tests. Physical iPhone/Android installation, permissions, keyboard and long-running attendance require device testing against the HTTPS deployment.
+
+### Visual assets
+
+Gym photograph by Ambitious Studio* | Rick Barrett, from [Unsplash](https://unsplash.com/photos/a-gym-filled-with-lots-of-machines-and-weights-1RNQ11ZODJM). Manrope and Barlow Condensed fonts are self-hosted; their licenses are in `public/assets`. Map library licenses are in their vendor directories.

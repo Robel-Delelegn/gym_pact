@@ -183,7 +183,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('Referrer-Policy','strict-origin-when-cross-origin')
-        self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+        self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org https://*.basemaps.cartocdn.com; media-src 'self' blob:; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
         self.send_header('Permissions-Policy','camera=(self), geolocation=(self), microphone=()')
         if cookie: self.send_header('Set-Cookie',cookie)
         self.end_headers(); self.wfile.write(body)
@@ -213,9 +213,15 @@ class Handler(BaseHTTPRequestHandler):
                         return self.respond(e['photo'],content_type='image/jpeg')
                     raise Problem('Not found.',404)
             allowed={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),'/favicon.svg':('favicon.svg','image/svg+xml')}
+            for asset,mime in [('manifest.webmanifest','application/manifest+json'),('sw.js','text/javascript'),('offline.html','text/html; charset=utf-8')]:
+                allowed['/'+asset]=(asset,mime)
+            for asset in ('manrope.woff2','barlow-condensed-bold.woff2','gym-floor.jpg','map-en.json','icon-192.png','icon-512.png'):
+                mime='font/woff2' if asset.endswith('.woff2') else 'application/json' if asset.endswith('.json') else 'image/jpeg' if asset.endswith('.jpg') else 'image/png'
+                allowed['/assets/'+asset]=('assets/'+asset,mime)
+            for asset in ('maplibre-gl.mjs','maplibre-gl-shared.mjs','maplibre-gl-worker.mjs','maplibre-gl.css'):
+                allowed['/vendor/maplibre/'+asset]=('vendor/maplibre/'+asset,'text/css' if asset.endswith('.css') else 'text/javascript')
             for asset in ('leaflet.js','leaflet.css','images/marker-icon.png','images/marker-icon-2x.png','images/marker-shadow.png','images/layers.png','images/layers-2x.png'):
-                mime='text/javascript' if asset.endswith('.js') else 'text/css' if asset.endswith('.css') else 'image/png'
-                allowed['/vendor/leaflet/'+asset]=('vendor/leaflet/'+asset,mime)
+                allowed['/vendor/leaflet/'+asset]=('vendor/leaflet/'+asset,'text/javascript' if asset.endswith('.js') else 'text/css' if asset.endswith('.css') else 'image/png')
             require(path in allowed,'Not found.',404)
             filename,mime=allowed[path]
             self.respond((ROOT/'public'/filename).read_bytes(),content_type=mime)

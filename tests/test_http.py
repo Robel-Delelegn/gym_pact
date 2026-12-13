@@ -43,3 +43,13 @@ class HTTPWorkflow(unittest.TestCase):
         self.assertEqual(self.request('state',cookie=ac)[0],401)
         self.assertEqual(self.request('login',dict(email='test-alice@example.test',password='wrong'))[0],401)
         self.assertEqual(self.request('login',dict(email='test-alice@example.test',password='synthetic-password-123'))[0],200)
+    def test_install_assets_are_served_without_exposing_private_files(self):
+        manifest=None
+        for path,expected in [('/manifest.webmanifest','application/manifest+json'),('/sw.js','text/javascript'),('/offline.html','text/html'),('/assets/icon-192.png','image/png'),('/assets/icon-512.png','image/png'),('/vendor/maplibre/maplibre-gl.mjs','text/javascript'),('/vendor/leaflet/leaflet.js','text/javascript')]:
+            c=http.client.HTTPConnection('127.0.0.1',server.PORT);c.request('GET',path)
+            r=c.getresponse();body=r.read();self.assertEqual(r.status,200,path);self.assertIn(expected,r.getheader('Content-Type'));self.assertTrue(body)
+            if path=='/manifest.webmanifest':manifest=json.loads(body)
+            c.close()
+        self.assertEqual(manifest['display'],'standalone');self.assertEqual(manifest['start_url'],'/')
+        for path in ['/data/gympact.sqlite3','/schema.sql','/../server.py']:
+            c=http.client.HTTPConnection('127.0.0.1',server.PORT);c.request('GET',path);r=c.getresponse();r.read();self.assertEqual(r.status,404);c.close()
