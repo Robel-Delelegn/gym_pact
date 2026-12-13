@@ -108,6 +108,19 @@ class Workflow(unittest.TestCase):
         self.call('alice','gyms/approve',dict(gym_id=g['id']))
         self.assertEqual(server.shared_gym(self.db,self.cid)['approved_by'],'alice')
 
+    def test_location_preflight_explains_failure_without_starting_session(self):
+        gid=self.gym()
+        payload=dict(challenge_id=self.cid,gym_id=gid,consent=True,lat=25,lon=55,accuracy=5)
+        self.assertTrue(self.call('alice','sessions/location',payload)['good'])
+        for changes,expected in [({'accuracy':500},'too imprecise'),({'lat':26},'outside'),({'lat':25.0008,'accuracy':20},'boundary')]:
+            with self.assertRaises(server.Problem) as error:
+                self.call('alice','sessions/location',{**payload,**changes})
+            self.assertIn(expected,error.exception.message)
+            self.assertIn('Location accuracy:',error.exception.message)
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM attendance_sessions').fetchone()[0],0)
+        with self.assertRaises(server.Problem):self.call('outsider','sessions/location',payload)
+        with self.assertRaises(server.Problem):self.call('alice','sessions/location',{**payload,'consent':False})
+
     def test_session_flow_no_credit_without_review(self):
         sid=self.start()
         for _ in range(121):

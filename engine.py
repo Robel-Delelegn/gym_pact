@@ -42,3 +42,12 @@ def location_check(payload, gym):
     meters=distance(lat,lon,gym['lat'],gym['lon'])
     good=accuracy <= gym['radius'] and meters+accuracy <= gym['radius']
     return good, meters, lat, lon, accuracy
+
+
+def location_message(meters, accuracy, radius):
+    details=f'Distance from gym pin: {meters:.0f} m. Location accuracy: ±{accuracy:.0f} m. Allowed radius: {radius:.0f} m.'
+    if accuracy > radius:
+        return f'Your location reading is too imprecise to verify arrival. {details} Try your phone with precise location enabled, near the gym entrance.'
+    if meters > radius:
+        return f'Your reported location is outside the gym area. {details} Move closer to the saved gym pin. If you are already at the gym, check that the pin is correct.'
+    return f'Your reported location is near the boundary, so we cannot confirm you are inside. {details} Move closer to the pin or retry for a more accurate reading.'

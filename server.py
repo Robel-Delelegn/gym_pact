@@ -7,7 +7,7 @@ from http.cookies import SimpleCookie
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
-from engine import local_day, week_start, progress, outcome, location_check
+from engine import local_day, week_start, progress, outcome, location_check, location_message
 
 ROOT=Path(__file__).resolve().parent
 # Minimal local dotenv support: deployment environment always takes precedence.
@@ -350,14 +350,17 @@ class Handler(BaseHTTPRequestHandler):
             purpose=textfield(p,'purpose',120)
             require(purpose=='arrival' or purpose.startswith(('departure:','presence:')),'Invalid capture purpose.')
             ticket=uid(); db.execute('INSERT INTO capture_tickets VALUES(?,?,?,?)',(ticket,user,purpose,now()+120)); return {'ticket':ticket}
-        if path=='/api/sessions/start':
+        if path in ('/api/sessions/start','/api/sessions/location'):
             c=member(db,user,p['challenge_id']); require(c['status']=='active' and not c['pause_reason'],'Your pact must be active and unpaused.')
             today=local_day(now()); start=date.fromisoformat(c['start'])
             require(start<=today<start+timedelta(days=c['weeks']*7),'The attendance period is closed.')
             require(p.get('consent') is True,'Consent to session location and camera evidence is required.')
             g=shared_gym(db,c['id'])
             require(g and g['id']==p.get('gym_id') and g['approved_by'],'Use the shared gym after your partner approves it.')
-            good,*_=location_check(p,g); require(good,'GPS must place you fully inside the gym area with sufficient accuracy. Try again near the entrance.')
+            good,meters,_,_,accuracy=location_check(p,g)
+            require(good,location_message(meters,accuracy,g['radius']))
+            if path=='/api/sessions/location':
+                return {'good':True,'distance':round(meters),'accuracy':round(accuracy),'radius':g['radius']}
             require(not one(db,"SELECT id FROM attendance_sessions WHERE challenge_id=? AND user_id=? AND day=? AND status IN ('active','verified','pending_review')",(c['id'],user,str(today))),'You already have attendance recorded or awaiting review for today.')
             sid=uid(); t=now(); random_at=t+secrets.randbelow(max(1,c['minutes']*60-600))+300
             db.execute('INSERT INTO attendance_sessions(id,challenge_id,user_id,gym_id,day,started,last_sample,status,random_at) VALUES(?,?,?,?,?,?,?,\'active\',?)',(sid,c['id'],user,g['id'],str(today),t,t,random_at))
