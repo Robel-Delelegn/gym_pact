@@ -236,13 +236,14 @@ class Handler(BaseHTTPRequestHandler):
                         return self.respond(e['photo'],content_type='image/jpeg')
                     raise Problem('Not found.',404)
             allowed={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),'/favicon.svg':('favicon.svg','image/svg+xml')}
+            allowed['/fitness-scene.js']=('fitness-scene.js','text/javascript')
             allowed['/location.js']=('location.js','text/javascript')
             allowed['/google-map.js']=('google-map.js','text/javascript')
             allowed['/map-english.js']=('map-english.js','text/javascript')
             allowed['/vendor/protomaps/protomaps-leaflet.js']=('vendor/protomaps/protomaps-leaflet.js','text/javascript')
             for asset,mime in [('manifest.webmanifest','application/manifest+json'),('sw.js','text/javascript'),('offline.html','text/html; charset=utf-8')]:
                 allowed['/'+asset]=(asset,mime)
-            for asset in ('manrope.woff2','barlow-condensed-bold.woff2','gym-floor.jpg','map-en.json','icon-192.png','icon-512.png'):
+            for asset in ('manrope.woff2','barlow-condensed-bold.woff2','gym-floor.jpg','training-partners.jpg','map-en.json','icon-192.png','icon-512.png'):
                 mime='font/woff2' if asset.endswith('.woff2') else 'application/json' if asset.endswith('.json') else 'image/jpeg' if asset.endswith('.jpg') else 'image/png'
                 allowed['/assets/'+asset]=('assets/'+asset,mime)
             for asset in ('maplibre-gl.mjs','maplibre-gl-shared.mjs','maplibre-gl-worker.mjs','maplibre-gl.css'):
