@@ -14,12 +14,18 @@ ROOT=Path(__file__).resolve().parent
 if (ROOT/'.env').is_file():
     for line in (ROOT/'.env').read_text().splitlines():
         key, sep, value = line.strip().partition('=')
-        if sep and key in ('GOOGLE_API_KEY',):
+        if sep and key in ('GOOGLE_API_KEY','GYMPACT_BIND','GYMPACT_ALLOWED_ORIGINS'):
             os.environ.setdefault(key, value.strip().strip('\"\''))
 GOOGLE_API_KEY=os.environ.get('GOOGLE_API_KEY','').strip()
 DB=Path(os.environ.get('GYMPACT_DB', ROOT/'data/gympact.sqlite3'))
 PORT=int(os.environ.get('PORT',8765))
 ORIGIN=os.environ.get('GYMPACT_ORIGIN',f'http://localhost:{PORT}')
+BIND_ADDRESSES=tuple(dict.fromkeys(x.strip() for x in os.environ.get('GYMPACT_BIND','127.0.0.1').split(',') if x.strip()))
+EXTRA_ORIGINS=frozenset(x.strip().rstrip('/') for x in os.environ.get('GYMPACT_ALLOWED_ORIGINS','').split(',') if x.strip())
+
+def allowed_origin(origin):
+    return origin in {ORIGIN,f'http://127.0.0.1:{PORT}',*EXTRA_ORIGINS}
+
 SECRET=secrets.token_bytes(32)
 LOCK=threading.RLock()
 ATTEMPTS=defaultdict(deque)
@@ -244,7 +250,7 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError,KeyError): self.respond({'error':'Invalid request.'},400)
     def do_POST(self):
         try:
-            require(self.headers.get('Origin') in (ORIGIN,f'http://127.0.0.1:{PORT}'),'Request origin is not allowed.',403)
+            require(allowed_origin(self.headers.get('Origin')),'Request origin is not allowed.',403)
             require(self.headers.get('Content-Type','').split(';')[0]=='application/json','JSON is required.',415)
             size=int(self.headers.get('Content-Length','0')); require(0<size<=1100000,'Request is too large.',413)
             p=json.loads(self.rfile.read(size)); require(isinstance(p,dict),'Invalid request.')
@@ -426,5 +432,14 @@ def maintenance():
 
 if __name__=='__main__':
     init(); threading.Thread(target=maintenance,daemon=True).start()
-    print(f'GymPact running at http://localhost:{PORT}',flush=True)
-    ThreadingHTTPServer(('127.0.0.1',PORT),Handler).serve_forever()
+    servers=[]
+    try:
+        for address in BIND_ADDRESSES:
+            servers.append(ThreadingHTTPServer((address,PORT),Handler))
+            print(f'GymPact running at http://{address}:{PORT}',flush=True)
+        if not servers: raise ValueError('GYMPACT_BIND must contain at least one address.')
+        for http in servers[1:]:
+            threading.Thread(target=http.serve_forever,daemon=True).start()
+        servers[0].serve_forever()
+    finally:
+        for http in servers: http.server_close()

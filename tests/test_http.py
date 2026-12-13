@@ -69,3 +69,13 @@ class HTTPWorkflow(unittest.TestCase):
             self.assertIn("'nonce-"+nonce+"'",policy)
             c=http.client.HTTPConnection('127.0.0.1',server.PORT);c.request('GET','/.env');r=c.getresponse();r.read();self.assertEqual(r.status,404);c.close()
         finally:server.GOOGLE_API_KEY=original
+
+    def test_explicit_lan_origin_preserves_csrf_checks(self):
+        original=server.EXTRA_ORIGINS
+        try:
+            server.EXTRA_ORIGINS=frozenset({'http://192.168.1.50:8765'})
+            # An allowed origin reaches authentication; arbitrary origins are rejected first.
+            self.assertEqual(self.request('profile',{'name':'TEST'},origin='http://192.168.1.50:8765')[0],401)
+            for origin in ['http://192.168.1.51:8765','https://attacker.example','http://192.168.1.50:9999','null']:
+                self.assertEqual(self.request('profile',{'name':'TEST'},origin=origin)[0],403)
+        finally:server.EXTRA_ORIGINS=original

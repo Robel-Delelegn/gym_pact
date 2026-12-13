@@ -100,3 +100,16 @@ New gyms default to a 50-metre check-in radius; the form still permits a wider a
 References: [Google API setup](https://developers.google.com/maps/documentation/javascript/load-maps-js-api), [browser-key restrictions](https://developers.google.com/maps/api-security-best-practices), [browser geolocation](https://developers.google.com/maps/documentation/javascript/geolocation).
 
 Location requests start directly from the Use my location / Near me button. Denied access, unavailable position, timeout, unsupported browser and insecure origin have separate messages. The app cannot force a permission dialog when the host browser or OS blocks it. Test the HTTPS site in a normal mobile browser if an embedded preview cannot provide location.
+
+### Same-Wi-Fi access
+
+By default the server listens only on loopback. For private LAN testing, set these in the ignored `.env`, replacing the sample address with your computer's Wi-Fi IPv4 address:
+
+```dotenv
+GYMPACT_BIND=127.0.0.1,192.168.1.50
+GYMPACT_ALLOWED_ORIGINS=http://192.168.1.50:8765
+```
+
+Restart the server and open `http://192.168.1.50:8765/` on your phone. The computer must stay running; guest Wi-Fi/client isolation or a firewall can prevent device-to-device access. If DHCP changes the address, update both settings. Origins are explicitly allowlisted; arbitrary Origin headers remain rejected. Do not port-forward this development server to the internet.
+
+LAN HTTP supports browsing and account flows, but phone browsers require trusted HTTPS for camera, location and service workers. Use a trusted HTTPS deployment or a correctly trusted local HTTPS setup for full attendance testing; do not bypass certificate warnings. Add the LAN URL to the Google browser key's Website restrictions when testing maps from it.
