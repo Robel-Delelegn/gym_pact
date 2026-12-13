@@ -182,8 +182,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Length',str(len(body)))
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Content-Type-Options','nosniff')
-        self.send_header('Referrer-Policy','same-origin')
-        self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+        self.send_header('Referrer-Policy','strict-origin-when-cross-origin')
+        self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
         self.send_header('Permissions-Policy','camera=(self), geolocation=(self), microphone=()')
         if cookie: self.send_header('Set-Cookie',cookie)
         self.end_headers(); self.wfile.write(body)
@@ -213,6 +213,9 @@ class Handler(BaseHTTPRequestHandler):
                         return self.respond(e['photo'],content_type='image/jpeg')
                     raise Problem('Not found.',404)
             allowed={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),'/favicon.svg':('favicon.svg','image/svg+xml')}
+            for asset in ('leaflet.js','leaflet.css','images/marker-icon.png','images/marker-icon-2x.png','images/marker-shadow.png','images/layers.png','images/layers-2x.png'):
+                mime='text/javascript' if asset.endswith('.js') else 'text/css' if asset.endswith('.css') else 'image/png'
+                allowed['/vendor/leaflet/'+asset]=('vendor/leaflet/'+asset,mime)
             require(path in allowed,'Not found.',404)
             filename,mime=allowed[path]
             self.respond((ROOT/'public'/filename).read_bytes(),content_type=mime)

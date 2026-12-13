@@ -1,6 +1,6 @@
 # GymPact
 
-A responsive, server-backed website for two friends to commit to showing up at the gym. Built with Python 3.12, SQLite, and plain browser JavaScript. No runtime packages, API keys, or paid services are required for local use.
+A responsive, server-backed website for two friends to commit to showing up at the gym. Built with Python 3.12, SQLite, and plain browser JavaScript. No server runtime packages, API keys, or paid services are required for local use. Leaflet 1.9.4 is bundled locally for the gym map; map tiles require an internet connection.
 
 ## Run locally
 
@@ -16,7 +16,7 @@ The database is created at `data/gympact.sqlite3` and excluded from Git. No demo
 
 1. Create an account and a pact. Default terms: four weeks, five days per week, 60 minutes per visit, optional AED 100 commitment.
 2. Share the invitation code/link. Your friend signs in and joins. Each person explicitly accepts the same agreement and evidence-sharing consent.
-3. Register your gym using coordinates or a one-time current-location reading. Your partner approves it. Gym links open OpenStreetMap for inspection.
+3. Enter your gym name, zoom and pan the map, then tap the gym entrance to place a pin. Drag the pin to adjust it. You can also use a one-time current-location reading. The check-in area is shown on the map, and your partner approves the saved location.
 4. When the pact becomes active on Sunday, start a session with accurate GPS and a live arrival photo. Keep the website open; the server records location samples, time, and presence requests.
 5. Finish with a fresh GPS reading and departure photo. Your partner reviews the evidence before attendance counts. Incomplete or interrupted evidence never silently becomes verified attendance.
 6. Weekly evaluation runs every 30 seconds and on API activity. Pending reviews/disputes block final results. A failure ends the pact; there is at most one manual settlement. Both completing all weeks closes it successfully.
@@ -52,7 +52,7 @@ This is a functional local web MVP, not a hardened hosted service. The backend m
 - Camera and geolocation require HTTPS or localhost. The UI uses live camera capture only; browser APIs and virtual cameras cannot establish tamper-proof physical presence. Photo content is checked by the partner, not by facial recognition. No claim of automated identity verification is made.
 - Partner review is required for all completed sessions. Review flags require a written explanation; a peer may approve an otherwise complete session when technical evidence is inconclusive. Duration and arrival/departure requirements cannot be waived.
 - New challenges begin on a Sunday. Midweek starts, timezone selection, and automatic renewal are not supported.
-- Notifications refresh in the open website. Background push/email, password recovery, email verification, profile photo uploads, and integrated gym search/map selection are not yet implemented.
+- Notifications refresh in the open website. Background push/email, password recovery, email verification, profile photo uploads, and gym-name search are not yet implemented. Map pin selection is available.
 - Emergency pauses freeze attendance and evaluation. The other participant can agree to cancel without a financial consequence. Resuming or extending a paused pact requires a new pact.
 - Disputes can be raised before the affected week is finalized; both participants must agree on a resolution. Finalized weeks are immutable. A refused settlement confirmation stays outstanding.
 - Private evidence URLs expire after five minutes and also require the requesting participant’s authenticated session. Evidence is removed after the retention period when no challenge disputes remain.
@@ -65,3 +65,7 @@ See [architecture and validation design](docs/architecture.md) for the schema, s
 - [MDN: getUserMedia and secure contexts](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
 - [Chrome: background location and permission lifetime](https://developer.chrome.com/blog/one-time-permissions)
 - [MDN: Page Visibility API](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API)
+
+## Map attribution
+
+The map picker uses bundled [Leaflet 1.9.4](https://leafletjs.com/reference-1.9.4.html), under the license included in `public/vendor/leaflet/LICENSE`. Map tiles are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Tiles load directly in the browser, use standard HTTP caching, and follow the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/). Map browsing shares the viewed map area and the site origin with the tile provider. There is no background geolocation or automatic geocoding.
