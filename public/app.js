@@ -118,11 +118,17 @@ async function rasterMapFallback(generation){
  if(!window.L){await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/vendor/leaflet/leaflet.js';script.onload=resolve;script.onerror=reject;document.head.append(script)})}
  if(generation!==mapGeneration)return;
  const container=document.querySelector('#gym-map');container.replaceChildren();
+ document.querySelector('.map-language').textContent='Local map labels';
  const map=L.map(container,{zoomControl:true,minZoom:2,maxZoom:19}).setView([0,0],2);let tiles=null,area=null;
  const point=p=>({lng:p.lng,lat:p.lat,wrap(){return point(p.wrap())}});
  gymMap={remove:()=>map.remove(),getZoom:()=>map.getZoom(),getCenter:()=>point(map.getCenter()),resize:()=>map.invalidateSize(),isStyleLoaded:()=>true,
   jumpTo:({center,zoom})=>map.setView([center[1],center[0]],zoom),easeTo:({center,zoom})=>map.setView([center[1],center[0]],zoom),
-  setStyle:()=>{if(!tiles)tiles=L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'}).addTo(map)},
+  setStyle:()=>{if(!tiles){
+   tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'});
+   tiles.on('tileerror',()=>{if(generation===mapGeneration)document.querySelector('#map-error').textContent='Some map tiles could not load. Check your connection, then move or zoom the map to try again.'});
+   tiles.on('loading',()=>{if(generation===mapGeneration)document.querySelector('#map-error').textContent=''});
+   tiles.addTo(map);
+  }},
   getSource:()=>area?{setData:data=>{area.clearLayers();area.addData(data)}}:null,
   addSource:(_id,{data})=>{area=L.geoJSON(data,{style:{color:'#be4024',weight:2,fillColor:'#ee633d',fillOpacity:.15}}).addTo(map)},addLayer:()=>{}
  };
