@@ -10,6 +10,13 @@ from urllib.parse import urlparse, parse_qs
 from engine import local_day, week_start, progress, outcome, location_check
 
 ROOT=Path(__file__).resolve().parent
+# Minimal local dotenv support: deployment environment always takes precedence.
+if (ROOT/'.env').is_file():
+    for line in (ROOT/'.env').read_text().splitlines():
+        key, sep, value = line.strip().partition('=')
+        if sep and key in ('GOOGLE_API_KEY',):
+            os.environ.setdefault(key, value.strip().strip('\"\''))
+GOOGLE_API_KEY=os.environ.get('GOOGLE_API_KEY','').strip()
 DB=Path(os.environ.get('GYMPACT_DB', ROOT/'data/gympact.sqlite3'))
 PORT=int(os.environ.get('PORT',8765))
 ORIGIN=os.environ.get('GYMPACT_ORIGIN',f'http://localhost:{PORT}')
@@ -176,14 +183,17 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self,fmt,*args):
         if '/api/evidence/' not in str(args): super().log_message(fmt,*args)
     def respond(self,data,status=200,cookie=None,content_type='application/json'):
+        nonce=secrets.token_urlsafe(24)
         body=json.dumps(data).encode() if content_type=='application/json' else data
+        if content_type.startswith('text/html'):
+            body=body.replace(b'__CSP_NONCE__',nonce.encode())
         self.send_response(status)
         self.send_header('Content-Type',content_type)
         self.send_header('Content-Length',str(len(body)))
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('Referrer-Policy','strict-origin-when-cross-origin')
-        self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; media-src 'self' blob:; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+        self.send_header('Content-Security-Policy',f"default-src 'self'; style-src 'self' 'nonce-{nonce}' https://fonts.googleapis.com; script-src 'self' 'nonce-{nonce}' https://maps.googleapis.com https://maps.gstatic.com; img-src 'self' data: blob: https://tiles.openfreemap.org https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com; media-src 'self' blob:; connect-src 'self' https://tiles.openfreemap.org https://*.googleapis.com https://*.gstatic.com https://*.google.com; font-src 'self' https://fonts.gstatic.com; frame-src https://*.google.com; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
         self.send_header('Permissions-Policy','camera=(self), geolocation=(self), microphone=()')
         if cookie: self.send_header('Set-Cookie',cookie)
         self.end_headers(); self.wfile.write(body)
@@ -198,6 +208,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path=urlparse(self.path).path
         try:
+            if path=='/api/config': return self.respond({'google_maps_key':GOOGLE_API_KEY})
             if path.startswith('/api/'):
                 with LOCK,connect() as db:
                     user=self.auth(db); require(user,'Please sign in.',401)
@@ -213,6 +224,8 @@ class Handler(BaseHTTPRequestHandler):
                         return self.respond(e['photo'],content_type='image/jpeg')
                     raise Problem('Not found.',404)
             allowed={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),'/favicon.svg':('favicon.svg','image/svg+xml')}
+            allowed['/location.js']=('location.js','text/javascript')
+            allowed['/google-map.js']=('google-map.js','text/javascript')
             allowed['/map-english.js']=('map-english.js','text/javascript')
             allowed['/vendor/protomaps/protomaps-leaflet.js']=('vendor/protomaps/protomaps-leaflet.js','text/javascript')
             for asset,mime in [('manifest.webmanifest','application/manifest+json'),('sw.js','text/javascript'),('offline.html','text/html; charset=utf-8')]:
@@ -310,7 +323,7 @@ class Handler(BaseHTTPRequestHandler):
             audit(db,user,'agreement_accepted',c['id'],'version 1'); return
         if path=='/api/gyms':
             c=member(db,user,p['challenge_id']); require(c['status'] in ('active','scheduled','awaiting_acceptance'),'This pact has ended.')
-            radius=intfield(p,'radius',50,200)
+            radius=intfield({**p,'radius':p.get('radius',50)},'radius',50,200)
             _,_,lat,lon,_=location_check({'lat':p['lat'],'lon':p['lon'],'accuracy':0},{'lat':0,'lon':0,'radius':radius})
             db.execute('INSERT INTO gyms VALUES(?,?,?,?,?,?,?,NULL,?)',(uid(),c['id'],user,textfield(p,'name',80),lat,lon,radius,now()))
             notify(db,c['id'],'A gym is awaiting your approval.',user); return

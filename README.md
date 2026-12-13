@@ -16,7 +16,7 @@ The database is created at `data/gympact.sqlite3` and excluded from Git. No demo
 
 1. Create an account and a pact. Default terms: four weeks, five days per week, 60 minutes per visit, optional AED 100 commitment.
 2. Share the invitation code/link. Your friend signs in and joins. Each person explicitly accepts the same agreement and evidence-sharing consent.
-3. Enter your gym name, zoom and pan the map, then tap the gym entrance to place a pin. Drag the pin to adjust it. The picker first requests a one-time location reading to start nearby. If permission is denied or location cannot be found, choose Browse map instead; no random city is assumed. The check-in area is shown on the map, and your partner approves the saved location.
+3. Enter your gym name, zoom and pan the map, then tap the gym entrance to place a pin. Drag the pin to adjust it. Tap Use my location in the picker to request a one-time location reading and start nearby. If permission is denied or location cannot be found, choose Browse map instead; no random city is assumed. The check-in area is shown on the map, and your partner approves the saved location.
 4. When the pact becomes active on Sunday, start a session with accurate GPS and a live arrival photo. Keep the website open; the server records location samples, time, and presence requests.
 5. Finish with a fresh GPS reading and departure photo. Your partner reviews the evidence before attendance counts. Incomplete or interrupted evidence never silently becomes verified attendance.
 6. Weekly evaluation runs every 30 seconds and on API activity. Pending reviews/disputes block final results. A failure ends the pact; there is at most one manual settlement. Both completing all weeks closes it successfully.
@@ -82,3 +82,21 @@ Validation includes desktop and phone-sized browser layouts and backend HTTP tes
 ### Visual assets
 
 Gym photograph by Ambitious Studio* | Rick Barrett, from [Unsplash](https://unsplash.com/photos/a-gym-filled-with-lots-of-machines-and-weights-1RNQ11ZODJM). Manrope and Barlow Condensed fonts are self-hosted; their licenses are in `public/assets`. Map library licenses are in their vendor directories.
+
+### Optional Google Maps
+
+Create `.env` next to `server.py` (or copy `.env.example`) and set:
+
+```dotenv
+GOOGLE_API_KEY=your_google_maps_browser_key_here
+```
+
+Restart `python3 server.py`. Production hosting can set `GOOGLE_API_KEY` in its environment settings instead; environment values take precedence. The local `.env` is ignored by Git and is not served over HTTP. Use a Maps JavaScript API **browser key**, enable that API and Google Cloud billing, restrict the key to **Websites**, and restrict its API access to **Maps JavaScript API**. Allow `http://localhost:8765/*` for this preview and your actual HTTPS domain for deployment. A browser map key is necessarily visible to site visitors through the configuration endpoint and Google script request: website/API restrictions protect it, not secrecy. Do not use an unrestricted server key.
+
+When configured, the gym picker loads Google Maps in English. Without a key (or if loading fails), the English-only OpenFreeMap renderer remains available. The API key has not been supplied, so live Google authorisation, billing and rendering must be checked after configuration. Google's English language setting controls its labels; individual places may lack a translated name in Google's dataset.
+
+New gyms default to a 50-metre check-in radius; the form still permits a wider area if deliberately selected. Existing approved gym radii are preserved. Attendance uses the browser's high-accuracy location watch, not Google's Geolocation web service. The server requires the reported position **and its accuracy margin** to fit within the gym radius. A Google map does not increase GPS accuracy or guarantee foreground/background location availability.
+
+References: [Google API setup](https://developers.google.com/maps/documentation/javascript/load-maps-js-api), [browser-key restrictions](https://developers.google.com/maps/api-security-best-practices), [browser geolocation](https://developers.google.com/maps/documentation/javascript/geolocation).
+
+Location requests start directly from the Use my location / Near me button. Denied access, unavailable position, timeout, unsupported browser and insecure origin have separate messages. The app cannot force a permission dialog when the host browser or OS blocks it. Test the HTTPS site in a normal mobile browser if an embedded preview cannot provide location.

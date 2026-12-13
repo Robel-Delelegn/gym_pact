@@ -53,3 +53,19 @@ class HTTPWorkflow(unittest.TestCase):
         self.assertEqual(manifest['display'],'standalone');self.assertEqual(manifest['start_url'],'/')
         for path in ['/data/gympact.sqlite3','/schema.sql','/../server.py']:
             c=http.client.HTTPConnection('127.0.0.1',server.PORT);c.request('GET',path);r=c.getresponse();r.read();self.assertEqual(r.status,404);c.close()
+
+    def test_public_map_configuration_and_nonce(self):
+        original=server.GOOGLE_API_KEY
+        try:
+            server.GOOGLE_API_KEY='synthetic-browser-key'
+            status,payload,_=self.request('config')
+            self.assertEqual(status,200)
+            self.assertEqual(payload,{'google_maps_key':'synthetic-browser-key'})
+            c=http.client.HTTPConnection('127.0.0.1',server.PORT);c.request('GET','/')
+            r=c.getresponse();body=r.read().decode();policy=r.getheader('Content-Security-Policy');c.close()
+            import re
+            nonce=re.search(r'nonce="([^"]+)"',body).group(1)
+            self.assertNotIn('__CSP_NONCE__',body)
+            self.assertIn("'nonce-"+nonce+"'",policy)
+            c=http.client.HTTPConnection('127.0.0.1',server.PORT);c.request('GET','/.env');r=c.getresponse();r.read();self.assertEqual(r.status,404);c.close()
+        finally:server.GOOGLE_API_KEY=original
